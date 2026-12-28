@@ -5,12 +5,13 @@
 import argparse
 import platform
 import sys
+from terminal_style import colorize, risk_bar
 
 from collector import collect_events, CollectionError, MAX_EVENTS
 from demo_data import demo_events
 from risk import assess_risk
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 
 
 def valid_hours(value):
@@ -52,42 +53,49 @@ def main():
     try:
         events = demo_events() if args.demo else collect_events(args.hours)
     except CollectionError as error:
-        print(f"[ERROR] {error}", file=sys.stderr)
+        print(f"[ERROR] s{error}", file=sys.stderr)
         return 1
 
     successful = sum(e["event_id"] == 4624 for e in events)
     failed = sum(e["event_id"] == 4625 for e in events)
 
-    print("=" * 50)
-    print("          INTRUSION RISK MONITOR")
-    print(f"                 v{VERSION}")
-    print("=" * 50)
+    print(colorize("=" * 50, "pink"))
+    print(colorize("          INTRUSION RISK MONITOR", "pink"))
+    print(colorize(f"                 v{VERSION}", "lavender"))
+    print(colorize("=" * 50, "pink"))
 
     print(f"Mode: {'DEMO' if args.demo else 'LIVE'}")
     print(f"Time window: {args.hours} hours")
-    print("-" * 50)
+    print(colorize("-" * 50, "lavender"))
+
     print(f"Total events:        {len(events)}")
-    print(f"Successful logins:   {successful}")
-    print(f"Failed logins:       {failed}")
-    print("-" * 50)
+    print(colorize(f"Successful logins:   {successful}", "low"))
+    print(colorize(f"Failed logins:       {failed}", "critical"))
+    print(colorize("-" * 50, "lavender"))
 
     if len(events) >= MAX_EVENTS:
-        print("[WARNING] Event limit reached.")
+        print(colorize("[WARNING] Event limit reached.", "medium"))
 
     assessment = assess_risk(events)
+    score = assessment["score"]
+    level = assessment["level"]
+    tone = level.lower()
 
-    print("RISK ASSESSMENT")
-    print(f"Risk score:          {assessment['score']}/100")
-    print(f"Risk level:          {assessment['level']}")
+    print(colorize("RISK ASSESSMENT", "pink"))
+    print(colorize(f"Risk score:          {score}/100", tone))
+    print(colorize(f"Risk level:          {level}", tone))
+    print(colorize(risk_bar(score), tone))
+
     print(f"Flagged groups:      {assessment['flagged_groups']}")
     print(f"Correlated groups:   {assessment['correlated_groups']}")
     print(f"Events analyzed:     {assessment['analyzed_events']}")
     print(f"Events skipped:      {assessment['skipped_events']}")
-    print(f"Reason: {assessment['reason']}")
-    print(f"Action: {assessment['action']}")
-    print("Risk indicators are not proof of intrusion.")
-    return 0
 
+    print(colorize(f"Reason: {assessment['reason']}", "lavender"))
+    print(colorize(f"Action: {assessment['action']}", "pink"))
+    print("Risk indicators are not proof of intrusion.")
+
+    return 0
 
 if __name__ == "__main__":
     sys.exit(main())

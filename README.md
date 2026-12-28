@@ -55,6 +55,7 @@ flowchart TD
 
 ## Project Structure
 
+| terminal_style.py | Terminal colors and visual risk bar |
 | File | Purpose |
 |---|---|
 | monitor.py | Main application and command-line interface |

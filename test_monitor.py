@@ -19,6 +19,7 @@ class MonitorIntegrationTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("70/100", result.stdout)
         self.assertIn("HIGH", result.stdout)
+        self.assertNotIn("\x1b", result.stdout)
 
 
 if __name__ == "__main__":

@@ -54,7 +54,7 @@ def main():
     try:
         events = demo_events() if args.demo else collect_events(args.hours)
     except CollectionError as error:
-        print(f"[ERROR] s{error}", file=sys.stderr)
+        print(f"[ERROR] {error}", file=sys.stderr)
         return 1
 
     successful = sum(e["event_id"] == 4624 for e in events)

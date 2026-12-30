@@ -1,3 +1,4 @@
+
 import unittest
 from datetime import datetime, timedelta, timezone
 
@@ -74,6 +75,47 @@ class RiskTests(unittest.TestCase):
         result = assess_risk([event(i) for i in range(5)])
         self.assertNotIn("demo-user", str(result))
         self.assertNotIn("192.0.2.10", str(result))
+
+    # Password spraying tests
+
+    def test_password_spraying(self):
+        events = [
+            event(i, account=f"user-{i}")
+            for i in range(5)
+        ]
+        result = assess_risk(events)
+
+        self.assertEqual(result["spraying_groups"], 1)
+        self.assertEqual(result["score"], 60)
+        self.assertEqual(result["level"], "HIGH")
+
+    def test_password_spraying_different_sources(self):
+        events = [
+            event(i, account=f"user-{i}",
+                  source_ip=f"192.0.2.{i + 10}")
+            for i in range(5)
+        ]
+        result = assess_risk(events)
+
+        self.assertEqual(result["spraying_groups"], 0)
+
+    def test_password_spraying_outside_window(self):
+        events = [
+            event(i * 15, account=f"user-{i}")
+            for i in range(5)
+        ]
+        result = assess_risk(events)
+
+        self.assertEqual(result["spraying_groups"], 0)
+
+    def test_password_spraying_same_account(self):
+        events = [
+            event(i, account="same-user")
+            for i in range(5)
+        ]
+        result = assess_risk(events)
+
+        self.assertEqual(result["spraying_groups"], 0)
 
 
 if __name__ == "__main__":

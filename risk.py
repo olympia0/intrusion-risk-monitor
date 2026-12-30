@@ -1,3 +1,4 @@
+
 """Rule-based assessment of suspicious network login patterns."""
 
 from collections import defaultdict, deque
@@ -7,6 +8,8 @@ import re
 
 WINDOW = timedelta(minutes=10)
 FAILURE_THRESHOLD = 5
+SPRAYING_ACCOUNT_THRESHOLD = 5
+SPRAYING_RISK_SCORE = 60
 
 
 def risk_level(score):
@@ -29,6 +32,7 @@ def pattern_score(count, success=False):
 def assess_risk(events):
     """Return aggregate findings; do not expose accounts or addresses."""
     groups = defaultdict(list)
+    ip_groups = defaultdict(list)
     skipped = 0
 
     for event in events:
@@ -58,10 +62,12 @@ def assess_risk(events):
             continue
 
         groups[(account, str(address))].append((timestamp, event_id))
+        ip_groups[str(address)].append((timestamp, account, event_id))
 
     score = 0
     flagged = 0
     correlated = 0
+    spraying_groups = 0
 
     for records in groups.values():
         failures = deque()
@@ -86,7 +92,38 @@ def assess_risk(events):
         correlated += matched_success
         score = max(score, group_score)
 
-    if correlated:
+    # Detect possible password spraying across multiple accounts.
+    for records in ip_groups.values():
+        failures = deque()
+        account_counts = defaultdict(int)
+
+        for timestamp, account, event_id in sorted(records):
+            while failures and timestamp - failures[0][0] > WINDOW:
+                _, old_account = failures.popleft()
+                account_counts[old_account] -= 1
+
+                if account_counts[old_account] == 0:
+                    del account_counts[old_account]
+
+            if event_id == 4625:
+                failures.append((timestamp, account))
+                account_counts[account] += 1
+
+                if len(account_counts) >= SPRAYING_ACCOUNT_THRESHOLD:
+                    spraying_groups += 1
+                    score = max(score, SPRAYING_RISK_SCORE)
+                    break
+
+    if spraying_groups:
+        reason = (
+            "Possible password spraying detected across multiple accounts "
+            "from the same source."
+        )
+        action = (
+            "Investigate the source and review authentication attempts "
+            "across affected accounts."
+        )
+    elif correlated:
         reason = "Successful login after repeated failures for the same account and source."
         action = "Investigate the login and verify whether it was authorized."
     elif flagged:
@@ -101,6 +138,7 @@ def assess_risk(events):
         "level": risk_level(score),
         "flagged_groups": flagged,
         "correlated_groups": correlated,
+        "spraying_groups": spraying_groups,
         "skipped_events": skipped,
         "analyzed_events": sum(len(records) for records in groups.values()),
         "reason": reason,

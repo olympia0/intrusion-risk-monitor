@@ -1,3 +1,4 @@
+
 # Project: Intrusion Risk Monitor
 # Author: Olympia
 # Course: Applied Script
@@ -88,6 +89,7 @@ def main():
 
     print(f"Flagged groups:      {assessment['flagged_groups']}")
     print(f"Correlated groups:   {assessment['correlated_groups']}")
+    print(f"Password spraying:   {assessment['spraying_groups']}")
     print(f"Events analyzed:     {assessment['analyzed_events']}")
     print(f"Events skipped:      {assessment['skipped_events']}")
 

@@ -22,6 +22,8 @@ authentication data in its output.
 - Windows Security Event Log collection.
 - Failed and successful login analysis.
 - Time-based correlation of authentication events.
+- Detection of possible password spraying across multiple accounts.
+- Color-coded risk levels and a risk bar in supported terminals.
 - Rule-based risk scoring from 0 to 100.
 - Four risk classifications.
 - Recommended investigation actions.
@@ -33,8 +35,10 @@ authentication data in its output.
 
 ![Intrusion Risk Monitor demonstration](screenshots/demo.png)
 
-The screenshot uses synthetic authentication events.
-No private Windows authentication logs are published.
+The demo uses synthetic events. Five failed logins followed by a
+successful login for the same account and source score 70/100 (HIGH).
+The screenshot predates the password spraying counter. The current
+demo reports zero possible spraying sources because it uses one account.
 
 ## Workflow Diagram
 
@@ -61,6 +65,7 @@ flowchart TD
 | collector.py | Windows Security Event Log collection |
 | risk.py | Authentication analysis and risk scoring |
 | demo_data.py | Synthetic authentication events |
+| terminal_style.py | Terminal colors and visual risk bar |
 | test_risk.py | Automated risk assessment tests |
 | test_monitor.py | Application integration test |
 | AGENTS.md | AI agent instructions and security guardrails |
@@ -129,9 +134,12 @@ interactive logons (Logon Types 3 and 10).
 
 ## Risk Assessment
 
-The risk engine groups events by account and source IP
-address and evaluates failed authentication attempts
-within a ten-minute time window.
+The collection window defaults to 24 hours. Within the collected
+events, both detection rules use a rolling ten-minute window.
+
+### Repeated failures for one account
+
+The monitor groups events by account name and source IP address.
 
 | Observed pattern | Base score |
 |---|---:|
@@ -143,8 +151,17 @@ within a ten-minute time window.
 A successful login following a qualifying sequence of
 failures for the same account and source adds 30 points.
 
-The maximum score is 100. The overall risk score reflects
-the highest-scoring observed pattern.
+### Possible password spraying
+
+Failed logins for at least five distinct accounts from one source IP
+within ten minutes score 60 points (HIGH). Repeated failures for a
+single account count once toward this threshold. The password spraying
+counter shows how many source IPs matched this rule.
+
+### Overall risk
+
+The monitor reports the highest score across all matches, capped at
+100. For example, if the two rules score 70 and 60, the result is 70.
 
 | Score | Risk level |
 |---|---|
@@ -164,12 +181,14 @@ Run all automated tests:
 py -m unittest -v
 ```
 
-The test suite includes ten unit tests and one application
-integration test.
+The suite contains 15 tests, including 14 unit tests and one
+integration test that runs the demo.
 
 Testing covers:
 
 - Repeated failed authentication attempts.
+- Possible password spraying, including checks for different sources,
+  repeated attempts against one account and events outside the window.
 - Successful logins following failures.
 - Risk classification.
 - Unrelated account and source correlation.
@@ -205,12 +224,14 @@ is free from security threats.
   interactive authentication events with usable source data.
 - Account correlation uses the account name and source IP;
   account domains are not currently distinguished.
+- When both rules match, the explanation can describe only the
+  password spraying finding even if another pattern scored higher.
+  See [issue #15](https://github.com/olympia0/intrusion-risk-monitor/issues/15).
 - The tool does not confirm actual security incidents.
 
 ## Future Development
 
 - MITRE ATT&CK mapping.
-- Password-spraying detection.
 - Configurable detection thresholds.
 - Additional operating system support.
 - Continuous monitoring.
@@ -221,8 +242,10 @@ is free from security threats.
 AI was used to support planning, implementation, automated
 testing, code review and troubleshooting.
 
-Changes are documented through GitHub Issues, commits
-and Pull Requests with human verification.
+ChatGPT reproduced a mismatch between the score and its explanation
+using synthetic events, then filed [issue #15](https://github.com/olympia0/intrusion-risk-monitor/issues/15)
+through the GitHub integration. The project owner reviewed the finding
+and proposed showing both reasons in order of risk.
 
 ## Author
 
